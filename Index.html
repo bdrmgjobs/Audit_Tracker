@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Audit Tracker — Garments Compliance Management</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sidebar-bg: #0F172A;
+    --sidebar-hover: #1E293B;
+    --sidebar-active: #0D9488;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --text: #1E293B;
+    --text-muted: #64748B;
+    --primary: #0D9488;
+    --primary-light: #CCFBF1;
+    --primary-dark: #0F766E;
+    --accent: #F59E0B;
+    --danger: #EF4444;
+    --success: #10B981;
+    --border: #E2E8F0;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Plus Jakarta Sans',sans-serif; background:var(--bg); color:var(--text); overflow-x:hidden; }
+  h1,h2,h3,h4,h5,h6,.font-display { font-family:'Outfit',sans-serif; }
+
+  /* Login Screen */
+  #login-screen {
+    position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(135deg, #0F172A 0%, #1E3A4F 40%, #0D3B4E 70%, #0F172A 100%);
+    overflow:hidden;
+  }
+  #login-screen.hidden { display:none; }
+  .login-bg-pattern {
+    position:absolute; inset:0; opacity:.04;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  .login-glow-1 {
+    position:absolute; width:500px; height:500px; border-radius:50%;
+    background:radial-gradient(circle,rgba(13,148,136,.15),transparent 70%);
+    top:-150px; right:-100px; animation:floatGlow 8s ease-in-out infinite;
+  }
+  .login-glow-2 {
+    position:absolute; width:400px; height:400px; border-radius:50%;
+    background:radial-gradient(circle,rgba(245,158,11,.1),transparent 70%);
+    bottom:-100px; left:-80px; animation:floatGlow 10s ease-in-out infinite reverse;
+  }
+  @keyframes floatGlow { 0%,100%{transform:translate(0,0)} 50%{transform:translate(30px,20px)} }
+  .login-card {
+    position:relative; background:rgba(255,255,255,.05); backdrop-filter:blur(20px);
+    border:1px solid rgba(255,255,255,.1); border-radius:20px; padding:48px 40px;
+    width:420px; max-width:92vw; animation:loginFadeIn .6s ease;
+  }
+  @keyframes loginFadeIn { from{opacity:0;transform:translateY(24px) scale(.96)} to{opacity:1;transform:translateY(0) scale(1)} }
+  .login-card .form-input, .login-card .form-select {
+    background:rgba(255,255,255,.08); border:1.5px solid rgba(255,255,255,.12);
+    color:#fff; font-size:14px;
+  }
+  .login-card .form-input::placeholder { color:rgba(255,255,255,.35); }
+  .login-card .form-input:focus, .login-card .form-select:focus {
+    border-color:var(--primary); box-shadow:0 0 0 3px rgba(13,148,136,.25);
+  }
+  .login-card .form-label { color:rgba(255,255,255,.6); }
+  .login-card input[type="password"] { letter-spacing:3px; }
+  .password-toggle {
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    background:none; border:none; color:rgba(255,255,255,.4); cursor:pointer; padding:4px;
+    font-size:14px; transition:color .2s;
+  }
+  .password-toggle:hover { color:rgba(255,255,255,.7); }
+  .strength-bar { height:3px; border-radius:2px; background:rgba(255,255,255,.1); margin-top:8px; overflow:hidden; }
+  .strength-fill { height:100%; border-radius:2px; transition:all .3s; }
+  .login-error {
+    background:rgba(239,68,68,.15); border:1px solid rgba(239,68,68,.3); color:#FCA5A5;
+    padding:10px 14px; border-radius:8px; font-size:12px; display:none; align-items:center; gap:8px;
+  }
+  .login-error.show { display:flex; }
+
+  /* App (hidden until login) */
+  #app-wrapper { display:none; }
+  #app-wrapper.show { display:block; }
+
+  /* Sidebar */
+  #sidebar {
+    position:fixed; left:0; top:0; bottom:0; width:260px; background:var(--sidebar-bg);
+    z-index:40; display:flex; flex-direction:column; transition:transform .3s ease;
+  }
+  #sidebar.collapsed { transform:translateX(-260px); }
+  .nav-link {
+    display:flex; align-items:center; gap:12px; padding:11px 20px; color:#94A3B8;
+    text-decoration:none; font-size:14px; font-weight:500; border-left:3px solid transparent;
+    transition:all .2s;
+  }
+  .nav-link:hover { background:var(--sidebar-hover); color:#E2E8F0; }
+  .nav-link.active { background:rgba(13,148,136,.15); color:var(--sidebar-active); border-left-color:var(--sidebar-active); }
+  .nav-link i { width:20px; text-align:center; font-size:15px; }
+
+  /* Main */
+  #main { margin-left:260px; min-height:100vh; transition:margin-left .3s ease; }
+  #main.expanded { margin-left:0; }
+
+  /* Cards */
+  .kpi-card {
+    background:var(--card); border-radius:12px; padding:20px 24px; border:1px solid var(--border);
+    transition:transform .2s, box-shadow .2s; position:relative; overflow:hidden;
+  }
+  .kpi-card:hover { transform:translateY(-2px); box-shadow:0 8px 25px rgba(0,0,0,.08); }
+
+  /* Badge */
+  .badge {
+    display:inline-flex; align-items:center; padding:3px 10px; border-radius:20px;
+    font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.3px;
+  }
+  .badge-critical { background:#FEE2E2; color:#991B1B; }
+  .badge-major { background:#FFEDD5; color:#9A3412; }
+  .badge-minor { background:#FEF9C3; color:#854D0E; }
+  .badge-observation { background:#DBEAFE; color:#1E40AF; }
+  .badge-open { background:#FEE2E2; color:#991B1B; }
+  .badge-in-progress { background:#DBEAFE; color:#1E40AF; }
+  .badge-pending-verification { background:#FEF9C3; color:#854D0E; }
+  .badge-closed { background:#D1FAE5; color:#065F46; }
+  .badge-overdue { background:#FEE2E2; color:#991B1B; animation:pulse-badge 2s infinite; }
+  @keyframes pulse-badge { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+  /* Table */
+  .data-table { width:100%; border-collapse:separate; border-spacing:0; }
+  .data-table thead th {
+    padding:12px 16px; text-align:left; font-size:11px; font-weight:700;
+    text-transform:uppercase; letter-spacing:.5px; color:var(--text-muted);
+    background:#F8FAFC; border-bottom:2px solid var(--border); position:sticky; top:0; z-index:5;
+  }
+  .data-table tbody td {
+    padding:12px 16px; font-size:13px; border-bottom:1px solid var(--border); vertical-align:middle;
+  }
+  .data-table tbody tr { transition:background .15s; }
+  .data-table tbody tr:hover { background:#F8FAFC; }
+  .overdue-row { background:#FFF5F5 !important; }
+  .overdue-row:hover { background:#FEE2E2 !important; }
+
+  /* Modal */
+  #modal-overlay {
+    position:fixed; inset:0; background:rgba(15,23,42,.6); backdrop-filter:blur(4px);
+    z-index:50; display:flex; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  #modal-overlay.show { opacity:1; pointer-events:auto; }
+  #modal-box {
+    background:var(--card); border-radius:16px; width:90%; max-width:640px; max-height:85vh;
+    overflow:hidden; transform:translateY(20px) scale(.97); transition:transform .25s;
+    display:flex; flex-direction:column;
+  }
+  #modal-overlay.show #modal-box { transform:translateY(0) scale(1); }
+
+  /* Form */
+  .form-group { margin-bottom:16px; }
+  .form-label { display:block; font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:.3px; }
+  .form-input, .form-select, .form-textarea {
+    width:100%; padding:10px 14px; border:1.5px solid var(--border); border-radius:8px;
+    font-size:13px; font-family:inherit; color:var(--text); background:var(--card);
+    transition:border-color .2s, box-shadow .2s; outline:none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color:var(--primary); box-shadow:0 0 0 3px rgba(13,148,136,.12);
+  }
+  .form-textarea { resize:vertical; min-height:80px; }
+
+  /* Toast */
+  #toast-container { position:fixed; top:20px; right:20px; z-index:60; display:flex; flex-direction:column; gap:8px; }
+  .toast {
+    padding:14px 20px; border-radius:10px; font-size:13px; font-weight:500; color:#fff;
+    min-width:280px; display:flex; align-items:center; gap:10px;
+    animation:slideInToast .3s ease; box-shadow:0 8px 30px rgba(0,0,0,.15);
+  }
+  .toast-success { background:#059669; }
+  .toast-error { background:#DC2626; }
+  .toast-warning { background:#D97706; }
+  .toast-info { background:#0284C7; }
+  @keyframes slideInToast { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:#CBD5E1; border-radius:3px; }
+  ::-webkit-scrollbar-thumb:hover { background:#94A3B8; }
+
+  .btn {
+    display:inline-flex; align-items:center; gap:8px; padding:10px 20px; border-radius:8px;
+    font-size:13px; font-weight:600; font-family:inherit; border:none; cursor:pointer;
+    transition:all .2s; text-decoration:none;
+  }
+  .btn-primary { background:var(--primary); color:#fff; }
+  .btn-primary:hover { background:var(--primary-dark); transform:translateY(-1px); }
+  .btn-outline { background:transparent; color:var(--text); border:1.5px solid var(--border); }
+  .btn-outline:hover { border-color:var(--primary); color:var(--primary); }
+  .btn-danger { background:#FEE2E2; color:#DC2626; }
+  .btn-danger:hover { background:#DC2626; color:#fff; }
+  .btn-sm { padding:6px 12px; font-size:12px; }
+  .btn-icon { padding:8px; width:34px; height:34px; justify-content:center; }
+  .btn-ghost { background:transparent; color:#94A3B8; }
+  .btn-ghost:hover { color:#E2E8F0; background:rgba(255,255,255,.05); }
+
+  .filter-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .filter-select {
+    padding:8px 32px 8px 12px; border:1.5px solid var(--border); border-radius:8px;
+    font-size:12px; font-family:inherit; color:var(--text); background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
+    appearance:none; cursor:pointer; outline:none; transition:border-color .2s;
+  }
+  .filter-select:focus { border-color:var(--primary); }
+  .search-input {
+    padding:8px 12px 8px 34px; border:1.5px solid var(--border); border-radius:8px;
+    font-size:12px; font-family:inherit; background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2'%3E%3Cpath d='M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'/%3E%3C/svg%3E") no-repeat left 10px center;
+    outline:none; width:220px; transition:border-color .2s;
+  }
+  .search-input:focus { border-color:var(--primary); }
+
+  .cap-timeline { position:relative; padding-left:24px; }
+  .cap-timeline::before { content:''; position:absolute; left:8px; top:4px; bottom:4px; width:2px; background:var(--border); }
+  .timeline-item { position:relative; padding-bottom:16px; }
+  .timeline-item::before { content:''; position:absolute; left:-20px; top:6px; width:10px; height:10px; border-radius:50%; background:var(--primary); border:2px solid var(--card); }
+  .timeline-item:last-child { padding-bottom:0; }
+
+  .progress-bar { height:8px; background:#E2E8F0; border-radius:4px; overflow:hidden; }
+  .progress-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  .animate-in { animation:fadeInUp .4s ease both; }
+  .delay-1 { animation-delay:.05s; }
+  .delay-2 { animation-delay:.1s; }
+  .delay-3 { animation-delay:.15s; }
+  .delay-4 { animation-delay:.2s; }
+
+  #sidebar-overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:35; display:none; }
+  #sidebar-overlay.show { display:block; }
+
+  @media(max-width:1024px) {
+    #sidebar { transform:translateX(-260px); }
+    #sidebar.open { transform:translateX(0); }
+    #main { margin-left:0 !important; }
+  }
+  @media(max-width:640px) {
+    .kpi-grid { grid-template-columns:1fr !important; }
+    .chart-grid { grid-template-columns:1fr !important; }
+    .filter-bar { flex-direction:column; align-items:stretch; }
+    .search-input { width:100%; }
+    .data-table { font-size:12px; }
+    .data-table thead th, .data-table tbody td { padding:8px 10px; }
+    .login-card { padding:32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div id="login-screen">
+  <div class="login-bg-pattern"></div>
+  <div class="login-glow-1"></div>
+  <div class="login-glow-2"></div>
+  <div class="login-card">
+    <!-- Logo -->
+    <div class="flex items-center gap-3 mb-2">
+      <div class="w-11 h-11 rounded-xl bg-teal-500 flex items-center justify-center shadow-lg shadow-teal-500/30">
+        <i class="fa-solid fa-shield-halved text-white text-lg"></i>
+      </div>
+      <div>
+        <div class="font-display font-extrabold text-white text-xl tracking-tight">Audit Tracker</div>
+        <div class="text-[10px] text-teal-400 font-medium tracking-widest uppercase">Garments Compliance</div>
+      </div>
+    </div>
+    <p class="text-xs text-slate-400 mb-8 mt-1">Secure admin access for compliance management</p>
+
+    <!-- Login Error -->
+    <div id="login-error" class="login-error mb-4">
+      <i class="fa-solid fa-circle-xmark"></i>
+      <span id="login-error-text"></span>
+    </div>
+
+    <!-- CREATE PASSWORD Form -->
+    <div id="create-pw-form">
+      <div class="mb-1">
+        <label class="form-label">Create Admin Password</label>
+        <div class="relative">
+          <input type="password" class="form-input" id="create-pw" placeholder="Min 6 characters" autocomplete="new-password">
+          <button type="button" class="password-toggle" onclick="togglePwVis('create-pw',this)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
+        <div class="text-[10px] mt-1" id="strength-text" style="color:rgba(255,255,255,.4)"></div>
+      </div>
+      <div class="mb-6">
+        <label class="form-label">Confirm Password</label>
+        <div class="relative">
+          <input type="password" class="form-input" id="confirm-pw" placeholder="Re-enter password" autocomplete="new-password">
+          <button type="button" class="password-toggle" onclick="togglePwVis('confirm-pw',this)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+      <button class="btn btn-primary w-full justify-center text-sm py-3" onclick="createPassword()" style="font-size:14px">
+        <i class="fa-solid fa-lock text-xs"></i> Create Password & Login
+      </button>
+    </div>
+
+    <!-- LOGIN Form -->
+    <div id="login-form" style="display:none">
+      <div class="mb-6">
+        <label class="form-label">Enter Admin Password</label>
+        <div class="relative">
+          <input type="password" class="form-input" id="login-pw" placeholder="Enter your password" autocomplete="current-password"
+            onkeydown="if(event.key==='Enter')doLogin()">
+          <button type="button" class="password-toggle" onclick="togglePwVis('login-pw',this)"><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+      <button class="btn btn-primary w-full justify-center text-sm py-3" onclick="doLogin()" style="font-size:14px">
+        <i class="fa-solid fa-right-to-bracket text-xs"></i> Login
+      </button>
+    </div>
+
+    <div class="mt-6 pt-5 border-t border-white/10 flex items-center justify-between">
+      <span class="text-[10px] text-slate-500">Data stored locally in browser</span>
+      <button id="reset-pw-btn" class="text-[10px] text-teal-400 hover:text-teal-300 transition-colors cursor-pointer bg-transparent border-none font-medium" onclick="showResetPassword()" style="display:none">Reset Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== APP WRAPPER ==================== -->
+<div id="app-wrapper">
+
+<!-- Sidebar Overlay (mobile) -->
+<div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar">
+  <div class="px-6 py-6 border-b border-slate-700/50">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-teal-500 flex items-center justify-center">
+        <i class="fa-solid fa-shield-halved text-white text-sm"></i>
+      </div>
+      <div>
+        <div class="font-display font-bold text-white text-base tracking-tight">Audit Tracker</div>
+        <div class="text-[10px] text-slate-500 font-medium tracking-wider uppercase">Garments Unit</div>
+      </div>
+    </div>
+  </div>
+  <nav class="flex-1 py-4 overflow-y-auto" id="sidebar-nav">
+    <a class="nav-link active" data-view="dashboard" onclick="navigate('dashboard')">
+      <i class="fa-solid fa-gauge-high"></i> Dashboard
+    </a>
+    <a class="nav-link" data-view="schedule" onclick="navigate('schedule')">
+      <i class="fa-solid fa-calendar-check"></i> Audit Schedule
+    </a>
+    <a class="nav-link" data-view="ncs" onclick="navigate('ncs')">
+      <i class="fa-solid fa-clipboard-list"></i> NCS Register
+    </a>
+    <a class="nav-link" data-view="cap" onclick="navigate('cap')">
+      <i class="fa-solid fa-list-check"></i> CAP Tracker
+    </a>
+    <a class="nav-link" data-view="buyers" onclick="navigate('buyers')">
+      <i class="fa-solid fa-building"></i> Buyers
+    </a>
+    <div class="my-3 mx-5 border-t border-slate-700/50"></div>
+    <a class="nav-link" data-view="settings" onclick="navigate('settings')">
+      <i class="fa-solid fa-gear"></i> Settings
+    </a>
+  </nav>
+  <div class="px-5 py-4 border-t border-slate-700/50">
+    <div class="flex items-center gap-3 mb-3">
+      <div class="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center text-white text-xs font-bold">SP</div>
+      <div class="flex-1 min-w-0">
+        <div class="text-white text-sm font-medium truncate">Admin</div>
+        <div class="text-slate-500 text-xs">Sr. Compliance</div>
+      </div>
+    </div>
+    <button class="btn btn-ghost btn-sm w-full justify-center text-xs" onclick="doLogout()">
+      <i class="fa-solid fa-right-from-bracket"></i> Logout
+    </button>
+  </div>
+</aside>
+
+<!-- Main Content -->
+<main id="main">
+  <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80">
+    <div class="flex items-center justify-between px-6 py-3">
+      <div class="flex items-center gap-4">
+        <button class="btn-icon btn-outline lg:hidden" onclick="toggleSidebar()"><i class="fa-solid fa-bars text-sm"></i></button>
+        <h1 id="page-title" class="font-display font-bold text-lg text-slate-800">Dashboard</h1>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="relative hidden sm:block">
+          <input type="text" id="global-search" class="search-input" placeholder="Search NCS, clause..." oninput="handleGlobalSearch(this.value)">
+        </div>
+        <button class="btn-icon btn-outline relative" id="notif-btn" onclick="showNotifications()" title="Notifications">
+          <i class="fa-solid fa-bell text-sm"></i>
+          <span id="notif-badge" class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center hidden">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="p-6">
+    <div id="dashboard-view" class="view-section"></div>
+    <div id="schedule-view" class="view-section hidden"></div>
+    <div id="ncs-view" class="view-section hidden"></div>
+    <div id="cap-view" class="view-section hidden"></div>
+    <div id="buyers-view" class="view-section hidden"></div>
+    <div id="settings-view" class="view-section hidden"></div>
+  </div>
+</main>
+</div>
+
+<!-- Modal -->
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal-box">
+    <div id="modal-header" class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+      <h3 id="modal-title" class="font-display font-bold text-base"></h3>
+      <button class="btn-icon btn-outline" onclick="closeModal()"><i class="fa-solid fa-xmark text-sm"></i></button>
+    </div>
+    <div id="modal-body" class="px-6 py-5 overflow-y-auto" style="max-height:calc(85vh - 140px)"></div>
+    <div id="modal-footer" class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3"></div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<script>
+// ============================================================
+// PASSWORD & AUTH — SHA-256 hashing via SubtleCrypto
+// ============================================================
+async function sha256(message) {
+  const msgBuffer = new TextEncoder().encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function getStoredHash() { return localStorage.getItem('at_admin_hash'); }
+function setStoredHash(h) { localStorage.setItem('at_admin_hash', h); }
+function isLoggedIn() { return sessionStorage.getItem('at_logged_in') === 'true'; }
+function setLoggedIn(v) { sessionStorage.setItem('at_logged_in', v ? 'true' : ''); }
+
+// Password strength
+function getPWStrength(pw) {
+  let score = 0;
+  if(pw.length >= 6) score++;
+  if(pw.length >= 10) score++;
+  if(/[A-Z]/.test(pw)) score++;
+  if(/[0-9]/.test(pw)) score++;
+  if(/[^A-Za-z0-9]/.test(pw)) score++;
+  return score; // 0-5
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Bind strength meter to create-pw input
+  const cpw = document.getElementById('create-pw');
+  if(cpw) cpw.addEventListener('input', () => updateStrengthUI(getPWStrength(cpw.value)));
+});
+
+function updateStrengthUI(score) {
+  const fill = document.getElementById('strength-fill');
+  const txt = document.getElementById('strength-text');
+  const levels = [
+    {w:'0%',c:'transparent',t:''},
+    {w:'20%',c:'#EF4444',t:'Very Weak'},
+    {w:'40%',c:'#F97316',t:'Weak'},
+    {w:'60%',c:'#EAB308',t:'Fair'},
+    {w:'80%',c:'#22C55E',t:'Strong'},
+    {w:'100%',c:'#059669',t:'Very Strong'},
+  ];
+  const l = levels[score] || levels[0];
+  fill.style.width = l.w;
+  fill.style.background = l.c;
+  txt.textContent = l.t;
+  txt.style.color = l.c || 'rgba(255,255,255,.4)';
+}
+
+function togglePwVis(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  const icon = btn.querySelector('i');
+  if(inp.type === 'password') { inp.type='text'; icon.className='fa-solid fa-eye-slash'; }
+  else { inp.type='password'; icon.className='fa-solid fa-eye'; }
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  document.getElementById('login-error-text').textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 4000);
+}
+
+function initLoginScreen() {
+  const hash = getStoredHash();
+  if(!hash) {
+    // First time — show create password
+    document.getElementById('create-pw-form').style.display = '';
+    document.getElementById('login-form').style.display = 'none';
+    document.getElementById('reset-pw-btn').style.display = 'none';
+  } else {
+    // Returning user — show login
+    document.getElementById('create-pw-form').style.display = 'none';
+    document.getElementById('login-form').style.display = '';
+    document.getElementById('reset-pw-btn').style.display = '';
+  }
+}
+
+async function createPassword() {
+  const pw = document.getElementById('create-pw').value;
+  const cpw = document.getElementById('confirm-pw').value;
+  if(pw.length < 6) { showLoginError('Password must be at least 6 characters'); return; }
+  if(pw !== cpw) { showLoginError('Passwords do not match'); return; }
+  if(getPWStrength(pw) < 2) { showLoginError('Password is too weak. Add uppercase, numbers, or symbols.'); return; }
+  const hash = await sha256(pw + '_at_salt_2024');
+  setStoredHash(hash);
+  setLoggedIn(true);
+  enterApp();
+}
+
+async function doLogin() {
+  const pw = document.getElementById('login-pw').value;
+  if(!pw) { showLoginError('Please enter your password'); return; }
+  const hash = await sha256(pw + '_at_salt_2024');
+  if(hash === getStoredHash()) {
+    setLoggedIn(true);
+    enterApp();
+  } else {
+    showLoginError('Incorrect password. Try again.');
+    document.getElementById('login-pw').value = '';
+    document.getElementById('login-pw').focus();
+  }
+}
+
+function doLogout() {
+  setLoggedIn(false);
+  document.getElementById('app-wrapper').classList.remove('show');
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('login-pw').value = '';
+  // Destroy charts
+  Object.values(chartInstances).forEach(c=>c.destroy());
+  chartInstances = {};
+}
+
+function showResetPassword() {
+  const body = `
+    <div class="space-y-4">
+      <div class="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+        <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+        <span class="text-xs text-amber-800">You will need to create a new password. Your current password will be replaced.</span>
+      </div>
+      <div class="form-group"><label class="form-label">Current Password</label>
+        <div class="relative">
+          <input type="password" class="form-input" id="reset-current-pw" placeholder="Enter current password">
+          <button type="button" class="password-toggle" style="color:#94A3B8" onclick="togglePwVis('reset-current-pw',this)"><i class="fa-solid fa-eye"></i></button>
+        </div></div>
+      <div class="form-group"><label class="form-label">New Password</label>
+        <div class="relative">
+          <input type="password" class="form-input" id="reset-new-pw" placeholder="Min 6 characters">
+          <button type="button" class="password-toggle" style="color:#94A3B8" onclick="togglePwVis('reset-new-pw',this)"><i class="fa-solid fa-eye"></i></button>
+        </div></div>
+      <div class="form-group"><label class="form-label">Confirm New Password</label>
+        <div class="relative">
+          <input type="password" class="form-input" id="reset-confirm-pw" placeholder="Re-enter new password">
+          <button type="button" class="password-toggle" style="color:#94A3B8" onclick="togglePwVis('reset-confirm-pw',this)"><i class="fa-solid fa-eye"></i></button>
+        </div></div>
+    </div>`;
+  const footer = `<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="doResetPassword()">Reset Password</button>`;
+  showModal('Reset Admin Password', body, footer);
+}
+
+async function doResetPassword() {
+  const cur = document.getElementById('reset-current-pw').value;
+  const newPw = document.getElementById('reset-new-pw').value;
+  const conf = document.getElementById('reset-confirm-pw').value;
+  const curHash = await sha256(cur + '_at_salt_2024');
+  if(curHash !== getStoredHash()) { showToast('Current password is incorrect','error'); return; }
+  if(newPw.length < 6) { showToast('New password must be at least 6 characters','warning'); return; }
+  if(newPw !== conf) { showToast('New passwords do not match','warning'); return; }
+  const hash = await sha256(newPw + '_at_salt_2024');
+  setStoredHash(hash);
+  closeModal();
+  showToast('Password reset successfully','success');
+}
+
+function enterApp() {
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app-wrapper').classList.add('show');
+  loadState();
+  navigate('dashboard');
+}
+
+// ============================================================
+// DATA LAYER
+// ============================================================
+const DEPARTMENTS = ['Sewing','Cutting','Finishing','Packing','HR & Admin','Store/Inventory','Boiler & Utility','ETP','Canteen & Welfare','Security','Dormitory','Electrical'];
+const SEVERITIES = ['Critical','Major','Minor','Observation'];
+const STATUSES = ['Open','In Progress','Pending Verification','Closed'];
+const AUDIT_TYPES = ['BSCI','SEDEX/SMETA','WRAP','SA8000','ISO 14001','C-TPAT','RBA','Customer Audit'];
+
+const defaultBuyers = [
+  {id:'B001',name:'H&M',country:'Sweden',contact:'audit.compliance@hm.com',frequency:'Annual',auditType:'BSCI'},
+  {id:'B002',name:'Inditex (Zara)',country:'Spain',contact:'compliance@inditex.com',frequency:'Semi-Annual',auditType:'SEDEX/SMETA'},
+  {id:'B003',name:'Next PLC',country:'United Kingdom',contact:'ethical.trade@next.co.uk',frequency:'Annual',auditType:'BSCI'},
+  {id:'B004',name:'Primark',country:'Ireland',contact:'audit@primark.com',frequency:'Annual',auditType:'BSCI'},
+  {id:'B005',name:'Walmart',country:'USA',contact:'supplier.audit@walmart.com',frequency:'Annual',auditType:'WRAP'},
+  {id:'B006',name:'Target',country:'USA',contact:'compliance@target.com',frequency:'Annual',auditType:'WRAP'},
+  {id:'B007',name:'C&A',country:'Germany',contact:'sustainability@canda.com',frequency:'Annual',auditType:'BSCI'},
+  {id:'B008',name:'Marks & Spencer',country:'United Kingdom',contact:'plan.a@marksandspencer.com',frequency:'Semi-Annual',auditType:'SEDEX/SMETA'},
+];
+
+const defaultAudits = [
+  {id:'A001',buyerId:'B001',type:'BSCI',scheduledDate:'2024-08-15',actualDate:'2024-08-15',status:'Completed',score:72,auditor:'SGS - Mr. Karim',findings:8},
+  {id:'A002',buyerId:'B002',type:'SEDEX/SMETA',scheduledDate:'2024-09-20',actualDate:'2024-09-22',status:'Completed',score:68,auditor:'Bureau Veritas - Ms. Rahman',findings:11},
+  {id:'A003',buyerId:'B003',type:'BSCI',scheduledDate:'2024-11-10',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+  {id:'A004',buyerId:'B005',type:'WRAP',scheduledDate:'2024-12-05',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+  {id:'A005',buyerId:'B008',type:'SEDEX/SMETA',scheduledDate:'2025-01-18',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+  {id:'A006',buyerId:'B004',type:'BSCI',scheduledDate:'2025-02-10',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+  {id:'A007',buyerId:'B001',type:'BSCI',scheduledDate:'2025-03-20',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+  {id:'A008',buyerId:'B006',type:'WRAP',scheduledDate:'2025-04-15',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+  {id:'A009',buyerId:'B007',type:'BSCI',scheduledDate:'2024-06-10',actualDate:'2024-06-10',status:'Completed',score:78,auditor:'Intertek - Mr. Hasan',findings:5},
+  {id:'A010',buyerId:'B002',type:'SEDEX/SMETA',scheduledDate:'2025-07-20',actualDate:'',status:'Scheduled',score:null,auditor:'TBD',findings:0},
+];
+
+const defaultNCS = [
+  {id:'NCS-2024-001',auditId:'A001',buyerId:'B001',clause:'BSCI 4.2.1',description:'Fire exit on 3rd floor sewing line blocked by fabric rolls. Exit pathway width less than 1.2m as required.',severity:'Critical',department:'Sewing',status:'Closed',capDeadline:'2024-08-30',assignedTo:'Rahim - Maintenance',rootCause:'Lack of designated storage area for in-process fabric near sewing lines.',correctiveAction:'Removed all obstructions from fire exit. Marked emergency pathway with yellow floor paint. Installed physical barriers to prevent blockage.',preventiveAction:'Conducted awareness training for all line supervisors. Added fire exit check to daily 5S audit.',evidence:'Photo evidence uploaded. Training attendance sheet attached.'},
+  {id:'NCS-2024-002',auditId:'A001',buyerId:'B001',clause:'BSCI 6.1.2',description:'Overtime records for July 2024 show 14 workers exceeded 60 hours/month limit. Maximum recorded: 78 hours.',severity:'Critical',department:'HR & Admin',status:'In Progress',capDeadline:'2024-10-15',assignedTo:'Fatema - HR Manager',rootCause:'Production pressure during peak season led to unauthorized overtime allocation by line supervisors.',correctiveAction:'Revised overtime allocation system with HR approval gate. Implemented bi-weekly overtime hour monitoring dashboard.',preventiveAction:'Automated overtime alert system at 48 hours. Capacity planning review for peak seasons.',evidence:'Overtime monitoring report for Sept 2024 attached.'},
+  {id:'NCS-2024-003',auditId:'A001',buyerId:'B001',clause:'BSCI 7.1.1',description:'First aid box in Cutting section expired medications found. Last inspection date not recorded.',severity:'Major',department:'Cutting',status:'Closed',capDeadline:'2024-09-05',assignedTo:'Kamal - Admin',rootCause:'No designated person responsible for first aid box maintenance in cutting section.',correctiveAction:'Replenished all first aid boxes. Assigned Ms. Nurjahan as responsible person. Created monthly inspection checklist.',preventiveAction:'Added first aid box inspection to monthly compliance checklist with auto-reminder.',evidence:'Replenishment photos and checklist attached.'},
+  {id:'NCS-2024-004',auditId:'A001',buyerId:'B001',clause:'BSCI 5.1.3',description:'Workers in sewing line 4 operating machines without safety gloves. Needle guard on 3 machines broken.',severity:'Major',department:'Sewing',status:'Closed',capDeadline:'2024-09-10',assignedTo:'Rahim - Maintenance',rootCause:'Delayed replacement of needle guards. Inadequate enforcement of PPE compliance.',correctiveAction:'Replaced all broken needle guards. Distributed safety gloves to all operators. Conducted safety briefing.',preventiveAction:'Weekly PPE compliance audit by line supervisors. Spare needle guard inventory maintained.',evidence:'Replacement photos and PPE distribution record attached.'},
+  {id:'NCS-2024-005',auditId:'A002',buyerId:'B002',clause:'ETI Base Code 3',description:'No valid license displayed for boiler operation. Boiler operator certificate expired 3 months ago.',severity:'Critical',department:'Boiler & Utility',status:'Pending Verification',capDeadline:'2024-11-15',assignedTo:'Karim - Utility Manager',rootCause:'Administrative oversight in license renewal tracking.',correctiveAction:'Submitted renewal application. Operator appeared for renewal examination on Oct 28. Temporary approved certificate obtained.',preventiveAction:'License expiry tracking added to compliance calendar with 60-day advance alert.',evidence:'Renewal application copy and temporary certificate attached.'},
+  {id:'NCS-2024-006',auditId:'A002',buyerId:'B002',clause:'ETI Base Code 1',description:'Chemical storage in ETP area: Caustic soda and Hydrogen Peroxide stored adjacent without segregation barrier.',severity:'Major',department:'ETP',status:'In Progress',capDeadline:'2024-11-30',assignedTo:'Hossain - ETP In-Charge',rootCause:'Original segregation barrier was damaged during ETP maintenance and not reinstated.',correctiveAction:'Chemicals temporarily relocated to segregated zones. New partition wall construction in progress.',preventiveAction:'Chemical storage layout review. MSDS sheets to be updated and posted at each storage point.',evidence:'Temporary relocation photos attached.'},
+  {id:'NCS-2024-007',auditId:'A002',buyerId:'B002',clause:'ETI Base Code 2',description:'Attendance register for August 2024 has 3 days with identical entries for all workers suggesting copy-paste.',severity:'Major',department:'HR & Admin',status:'Open',capDeadline:'2024-12-01',assignedTo:'Fatema - HR Manager',rootCause:'Manual attendance system prone to manipulation. Backup operator filled entries without verification.',correctiveAction:'',preventiveAction:'',evidence:''},
+  {id:'NCS-2024-008',auditId:'A002',buyerId:'B002',clause:'SMETA 4.2',description:'Canteen kitchen floor drainage blocked. Standing water observed. Food preparation surface unclean.',severity:'Major',department:'Canteen & Welfare',status:'Closed',capDeadline:'2024-10-20',assignedTo:'Joynab - Welfare Officer',rootCause:'Drain cleaning not included in daily cleaning schedule.',correctiveAction:'Drain unblocked and deep-cleaned. Kitchen completely sanitized. Revised cleaning schedule posted.',preventiveAction:'Weekly drain inspection added to welfare checklist. Quarterly deep-clean scheduled.',evidence:'Before/after photos and cleaning schedule attached.'},
+  {id:'NCS-2024-009',auditId:'A002',buyerId:'B002',clause:'SMETA 4.6',description:'Dormitory 2nd floor: 2 broken windows not repaired. Rainwater seepage damage on ceiling.',severity:'Minor',department:'Dormitory',status:'In Progress',capDeadline:'2024-11-20',assignedTo:'Rahim - Maintenance',rootCause:'Maintenance request was logged but not prioritized.',correctiveAction:'Windows repaired. Ceiling patchwork in progress. Waterproofing treatment scheduled for next weekend.',preventiveAction:'Quarterly dormitory inspection checklist implemented with escalation matrix.',evidence:'Window repair photos attached.'},
+  {id:'NCS-2024-010',auditId:'A002',buyerId:'B002',clause:'SMETA 3.1',description:'No documented grievance mechanism visible to workers. Only 2 grievances recorded in last 12 months.',severity:'Observation',department:'HR & Admin',status:'Closed',capDeadline:'2024-10-30',assignedTo:'Fatema - HR Manager',rootCause:'Grievance boxes existed but not well-publicized. Workers unaware of process.',correctiveAction:'Installed 6 additional grievance boxes across factory. Posted multilingual grievance procedure posters at all notice boards.',preventiveAction:'Quarterly awareness campaign on grievance mechanism. Anonymous digital option being explored.',evidence:'Photos of new boxes and posters attached.'},
+  {id:'NCS-2024-011',auditId:'A002',buyerId:'B002',clause:'SMETA 4.1',description:'Emergency evacuation drill not conducted in last 8 months. Last drill record dated January 2024.',severity:'Major',department:'Security',status:'Overdue',capDeadline:'2024-10-30',assignedTo:'Shahid - Security Chief',rootCause:'Drill scheduling dependent on production plan. Repeatedly postponed due to shipment pressure.',correctiveAction:'Draft drill plan prepared for November. Floor wardens re-appointed.',preventiveAction:'Fixed quarterly drill schedule approved by management. Drill cannot be postponed without GM approval.',evidence:'Drill plan document attached.'},
+  {id:'NCS-2024-012',auditId:'A009',buyerId:'B007',clause:'BSCI 8.1.1',description:'Environmental permit for ETP discharge not renewed. Expired on May 31, 2024.',severity:'Critical',department:'ETP',status:'Closed',capDeadline:'2024-07-15',assignedTo:'Hossain - ETP In-Charge',rootCause:'Renewal application submitted late due to delayed lab test results.',correctiveAction:'Expedited renewal process. New permit obtained on July 10.',preventiveAction:'Permit renewal tracking calendar set up with 90-day advance alert.',evidence:'New permit copy attached.'},
+  {id:'NCS-2024-013',auditId:'A009',buyerId:'B007',clause:'BSCI 6.4.1',description:'No documented policy on anti-harassment and anti-bullying available in local language (Bangla).',severity:'Minor',department:'HR & Admin',status:'Closed',capDeadline:'2024-07-30',assignedTo:'Fatema - HR Manager',rootCause:'Policy existed only in English.',correctiveAction:'Policy translated to Bangla. Printed copies distributed to all departments.',preventiveAction:'All new policies to be issued in both English and Bangla.',evidence:'Bangla policy copy attached.'},
+  {id:'NCS-2024-014',auditId:'A009',buyerId:'B007',clause:'BSCI 7.2.1',description:'Electrical panel in finishing section not locked. Exposed wiring near ironing station.',severity:'Major',department:'Electrical',status:'Closed',capDeadline:'2024-07-20',assignedTo:'Rahim - Maintenance',rootCause:'Lock mechanism broken and not reported. Wiring cover removed during maintenance.',correctiveAction:'Panel locked with new padlock. Wiring covered and secured. Lock-out/tag-out procedure reinforced.',preventiveAction:'Monthly electrical safety inspection by qualified electrician.',evidence:'Photos attached.'},
+  {id:'NCS-2024-015',auditId:'A001',buyerId:'B001',clause:'BSCI 5.2.1',description:'Drinking water test report not available for Q2 2024. Water cooler filters not replaced as per schedule.',severity:'Minor',department:'Canteen & Welfare',status:'Closed',capDeadline:'2024-09-15',assignedTo:'Joynab - Welfare Officer',rootCause:'Water testing lab appointment delayed. Filter replacement overlooked.',correctiveAction:'Water tested - results within parameters. All filters replaced. Testing schedule pinned to calendar.',preventiveAction:'Contract with lab for quarterly automatic testing. Filter replacement logged in maintenance system.',evidence:'Test report and filter replacement record attached.'},
+];
+
+const defaultCAPUpdates = [
+  {id:'U001',ncsId:'NCS-2024-002',date:'2024-09-05',text:'Overtime monitoring system implemented. HR approval now required for any overtime beyond 48 hours/month.',by:'Fatema - HR Manager'},
+  {id:'U002',ncsId:'NCS-2024-002',date:'2024-09-20',text:'September overtime data reviewed. Maximum overtime reduced to 52 hours. 3 supervisors counseled.',by:'Fatema - HR Manager'},
+  {id:'U003',ncsId:'NCS-2024-005',date:'2024-10-15',text:'Renewal application submitted to Boiler Authority. Acknowledgment received.',by:'Karim - Utility Manager'},
+  {id:'U004',ncsId:'NCS-2024-005',date:'2024-10-28',text:'Operator appeared for renewal exam. Result awaited. Temporary certificate obtained.',by:'Karim - Utility Manager'},
+  {id:'U005',ncsId:'NCS-2024-006',date:'2024-10-20',text:'All incompatible chemicals separated. Temporary zones marked. Mason work for partition started.',by:'Hossain - ETP In-Charge'},
+  {id:'U006',ncsId:'NCS-2024-009',date:'2024-10-25',text:'Both windows repaired. Waterproofing contractor engaged for next Saturday.',by:'Rahim - Maintenance'},
+  {id:'U007',ncsId:'NCS-2024-011',date:'2024-10-25',text:'Drill plan submitted to compliance for review. Floor wardens list updated.',by:'Shahid - Security Chief'},
+];
+
+// ============================================================
+// STATE MANAGEMENT
+// ============================================================
+let state = {
+  currentView: 'dashboard',
+  buyers: [], audits: [], ncs: [], capUpdates: [],
+  ncsFilters: { buyer:'', severity:'', status:'', department:'', search:'' },
+  auditFilters: { buyer:'', status:'' },
+  capFilters: { status:'' },
+};
+
+let chartInstances = {};
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('at_data');
+    if (saved) {
+      const d = JSON.parse(saved);
+      state.buyers = d.buyers || defaultBuyers;
+      state.audits = d.audits || defaultAudits;
+      state.ncs = d.ncs || defaultNCS;
+      state.capUpdates = d.capUpdates || defaultCAPUpdates;
+    } else {
+      state.buyers = JSON.parse(JSON.stringify(defaultBuyers));
+      state.audits = JSON.parse(JSON.stringify(defaultAudits));
+      state.ncs = JSON.parse(JSON.stringify(defaultNCS));
+      state.capUpdates = JSON.parse(JSON.stringify(defaultCAPUpdates));
+    }
+  } catch(e) {
+    state.buyers = JSON.parse(JSON.stringify(defaultBuyers));
+    state.audits = JSON.parse(JSON.stringify(defaultAudits));
+    state.ncs = JSON.parse(JSON.stringify(defaultNCS));
+    state.capUpdates = JSON.parse(JSON.stringify(defaultCAPUpdates));
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem('at_data', JSON.stringify({buyers:state.buyers,audits:state.audits,ncs:state.ncs,capUpdates:state.capUpdates})); } catch(e){}
+}
+
+// ============================================================
+// UTILITY
+// ============================================================
+function genId(p) { return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function formatDate(d) { if(!d) return '—'; return new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function daysBetween(a,b) { return Math.ceil((new Date(b)-new Date(a))/(1000*60*60*24)); }
+function daysRemaining(dl) { return daysBetween(new Date().toISOString().slice(0,10), dl); }
+function getBuyerName(id) { const b=state.buyers.find(x=>x.id===id); return b?b.name:'Unknown'; }
+function getAuditRef(id) { const a=state.audits.find(x=>x.id===id); return a?a.type+' - '+formatDate(a.scheduledDate):'—'; }
+function getNCSStatus(n) {
+  if(n.status==='Closed') return 'Closed';
+  if(n.capDeadline && n.status!=='Closed' && daysRemaining(n.capDeadline)<0) return 'Overdue';
+  return n.status;
+}
+function statusBadgeClass(s) {
+  return {'Open':'badge-open','In Progress':'badge-in-progress','Pending Verification':'badge-pending-verification','Closed':'badge-closed','Overdue':'badge-overdue'}[s]||'';
+}
+function getFilteredNCS() {
+  let list=[...state.ncs]; const f=state.ncsFilters;
+  if(f.buyer) list=list.filter(n=>n.buyerId===f.buyer);
+  if(f.severity) list=list.filter(n=>n.severity===f.severity);
+  if(f.department) list=list.filter(n=>n.department===f.department);
+  if(f.status) { if(f.status==='Overdue') list=list.filter(n=>getNCSStatus(n)==='Overdue'); else list=list.filter(n=>n.status===f.status); }
+  if(f.search) { const q=f.search.toLowerCase(); list=list.filter(n=>(n.id+n.clause+n.description+n.department+getBuyerName(n.buyerId)).toLowerCase().includes(q)); }
+  return list;
+}
+function getFilteredAudits() {
+  let list=[...state.audits]; const f=state.auditFilters;
+  if(f.buyer) list=list.filter(a=>a.buyerId===f.buyer);
+  if(f.status) list=list.filter(a=>a.status===f.status);
+  list.sort((a,b)=>new Date(a.scheduledDate)-new Date(b.scheduledDate));
+  return list;
+}
+function getFilteredCAP() {
+  let list=[...state.ncs].filter(n=>n.status!=='Closed');
+  const f=state.capFilters;
+  if(f.status) { if(f.status==='Overdue') list=list.filter(n=>getNCSStatus(n)==='Overdue'); else list=list.filter(n=>n.status===f.status); }
+  return list;
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg,type='success') {
+  const t=document.createElement('div');
+  t.className=`toast toast-${type}`;
+  const icons={success:'fa-check-circle',error:'fa-times-circle',warning:'fa-exclamation-triangle',info:'fa-info-circle'};
+  t.innerHTML=`<i class="fa-solid ${icons[type]||icons.info}"></i> ${msg}`;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(100%)';t.style.transition='all .3s';setTimeout(()=>t.remove(),300);},3000);
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+function showModal(title,bodyHTML,footerHTML) {
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').innerHTML=bodyHTML;
+  document.getElementById('modal-footer').innerHTML=footerHTML||'';
+  document.getElementById('modal-overlay').classList.add('show');
+  document.body.style.overflow='hidden';
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+  document.body.style.overflow='';
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function navigate(view) {
+  state.currentView=view;
+  document.querySelectorAll('.view-section').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(view+'-view').classList.remove('hidden');
+  document.querySelectorAll('.nav-link').forEach(l=>{l.classList.toggle('active',l.dataset.view===view);});
+  const titles={dashboard:'Dashboard',schedule:'Audit Schedule',ncs:'NCS Register',cap:'CAP Tracker',buyers:'Buyers',settings:'Settings'};
+  document.getElementById('page-title').textContent=titles[view]||'';
+  renderView(view);
+  updateNotifBadge();
+  if(window.innerWidth<1024){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('show');}
+}
+function toggleSidebar() {
+  const sb=document.getElementById('sidebar'),ov=document.getElementById('sidebar-overlay');
+  if(window.innerWidth<1024){sb.classList.toggle('open');ov.classList.toggle('show');}
+  else{sb.classList.toggle('collapsed');document.getElementById('main').classList.toggle('expanded');}
+}
+function renderView(view) {
+  switch(view){case'dashboard':renderDashboard();break;case'schedule':renderSchedule();break;case'ncs':renderNCS();break;case'cap':renderCAP();break;case'buyers':renderBuyers();break;case'settings':renderSettings();break;}
+}
+function handleGlobalSearch(q){if(q.length>=2){state.ncsFilters.search=q;navigate('ncs');}}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function renderDashboard() {
+  const totalAudits=state.audits.length, completedAudits=state.audits.filter(a=>a.status==='Completed');
+  const openNCS=state.ncs.filter(n=>n.status!=='Closed').length, overdueNCS=state.ncs.filter(n=>getNCSStatus(n)==='Overdue').length;
+  const closedNCS=state.ncs.filter(n=>n.status==='Closed').length, totalNCS=state.ncs.length;
+  const closureRate=totalNCS?Math.round(closedNCS/totalNCS*100):0;
+  const upcomingAudits=state.audits.filter(a=>a.status==='Scheduled').sort((a,b)=>new Date(a.scheduledDate)-new Date(b.scheduledDate)).slice(0,4);
+  const el=document.getElementById('dashboard-view');
+  el.innerHTML=`
+    <div class="kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="kpi-card animate-in"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-lg bg-teal-50 flex items-center justify-center"><i class="fa-solid fa-clipboard-check text-teal-600"></i></div><span class="text-xs font-medium text-slate-400">${completedAudits.length}/${totalAudits} done</span></div><div class="font-display font-extrabold text-2xl text-slate-800">${totalAudits}</div><div class="text-xs text-slate-500 font-medium mt-1">Total Audits (2024-25)</div><div style="position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 12px 0 80px;background:var(--primary);opacity:.05"></div></div>
+      <div class="kpi-card animate-in delay-1"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center"><i class="fa-solid fa-triangle-exclamation text-orange-500"></i></div><span class="text-xs font-medium text-slate-400">${state.ncs.filter(n=>n.severity==='Critical'&&n.status!=='Closed').length} critical</span></div><div class="font-display font-extrabold text-2xl text-slate-800">${openNCS}</div><div class="text-xs text-slate-500 font-medium mt-1">Open NCS Items</div><div style="position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 12px 0 80px;background:#F97316;opacity:.05"></div></div>
+      <div class="kpi-card animate-in delay-2"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center"><i class="fa-solid fa-clock text-red-500"></i></div><span class="text-xs font-semibold ${overdueNCS>0?'text-red-500':'text-slate-400'}">${overdueNCS>0?'Action Required':'All Clear'}</span></div><div class="font-display font-extrabold text-2xl ${overdueNCS>0?'text-red-600':'text-slate-800'}">${overdueNCS}</div><div class="text-xs text-slate-500 font-medium mt-1">Overdue CAPs</div><div style="position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 12px 0 80px;background:#EF4444;opacity:.05"></div></div>
+      <div class="kpi-card animate-in delay-3"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center"><i class="fa-solid fa-chart-line text-green-600"></i></div></div><div class="font-display font-extrabold text-2xl text-slate-800">${closureRate}%</div><div class="text-xs text-slate-500 font-medium mt-1 mb-2">CAP Closure Rate</div><div class="progress-bar"><div class="progress-fill" style="width:${closureRate}%;background:${closureRate>=80?'#10B981':closureRate>=50?'#F59E0B':'#EF4444'}"></div></div><div style="position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 12px 0 80px;background:#10B981;opacity:.05"></div></div>
+    </div>
+    <div class="chart-grid grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 animate-in delay-2"><h3 class="font-display font-bold text-sm text-slate-700 mb-4">NCS by Severity</h3><div style="height:220px;display:flex;justify-content:center"><canvas id="chart-severity"></canvas></div></div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 animate-in delay-3"><h3 class="font-display font-bold text-sm text-slate-700 mb-4">NCS by Department</h3><div style="height:220px"><canvas id="chart-dept"></canvas></div></div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 animate-in delay-3"><h3 class="font-display font-bold text-sm text-slate-700 mb-4">CAP Status Distribution</h3><div style="height:220px;display:flex;justify-content:center"><canvas id="chart-status"></canvas></div></div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 animate-in delay-4"><h3 class="font-display font-bold text-sm text-slate-700 mb-4">Buyer-wise Audit Scores</h3><div style="height:220px"><canvas id="chart-scores"></canvas></div></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+      <div class="lg:col-span-3 bg-white rounded-xl border border-slate-200 p-5 animate-in delay-3">
+        <div class="flex items-center justify-between mb-4"><h3 class="font-display font-bold text-sm text-slate-700">Recent NCS Items</h3><button class="btn btn-sm btn-outline" onclick="navigate('ncs')">View All <i class="fa-solid fa-arrow-right text-[10px]"></i></button></div>
+        <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>ID</th><th>Buyer</th><th>Severity</th><th>Department</th><th>Status</th><th>Deadline</th></tr></thead><tbody>
+          ${state.ncs.slice(-6).reverse().map(n=>{const st=getNCSStatus(n),dr=daysRemaining(n.capDeadline);return`<tr class="${st==='Overdue'?'overdue-row':''}"><td class="font-semibold text-xs">${n.id}</td><td class="text-xs">${getBuyerName(n.buyerId)}</td><td><span class="badge badge-${n.severity.toLowerCase()}">${n.severity}</span></td><td class="text-xs">${n.department}</td><td><span class="badge ${statusBadgeClass(st)}">${st}</span></td><td class="text-xs ${st==='Overdue'?'text-red-600 font-semibold':''}">${formatDate(n.capDeadline)}${st!=='Closed'?' <span class="text-[10px]">('+dr+'d)</span>':''}</td></tr>`;}).join('')}
+        </tbody></table></div>
+      </div>
+      <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 animate-in delay-4">
+        <div class="flex items-center justify-between mb-4"><h3 class="font-display font-bold text-sm text-slate-700">Upcoming Audits</h3><button class="btn btn-sm btn-outline" onclick="navigate('schedule')">View All</button></div>
+        <div class="space-y-3">
+          ${upcomingAudits.map(a=>{const days=daysBetween(new Date().toISOString().slice(0,10),a.scheduledDate);return`<div class="flex items-center gap-3 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer" onclick="showAuditDetail('${a.id}')"><div class="w-10 h-10 rounded-lg flex items-center justify-center text-white text-xs font-bold" style="background:${['#0D9488','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#F97316'][state.buyers.findIndex(b=>b.id===a.buyerId)%6]}">${getBuyerName(a.buyerId).slice(0,2)}</div><div class="flex-1 min-w-0"><div class="text-sm font-semibold truncate">${getBuyerName(a.buyerId)}</div><div class="text-xs text-slate-500">${a.type} &middot; ${formatDate(a.scheduledDate)}</div></div><div class="text-right flex-shrink-0"><div class="text-xs font-bold ${days<=30?'text-orange-600':'text-slate-600'}">${days>0?days+'d':'Today'}</div><div class="text-[10px] text-slate-400">remaining</div></div></div>`;}).join('')}
+          ${upcomingAudits.length===0?'<div class="text-center text-sm text-slate-400 py-8">No upcoming audits</div>':''}
+        </div>
+      </div>
+    </div>`;
+  renderDashboardCharts();
+}
+
+function renderDashboardCharts() {
+  Object.values(chartInstances).forEach(c=>c.destroy()); chartInstances={};
+  chartInstances.severity = new Chart(document.getElementById('chart-severity'),{type:'doughnut',data:{labels:SEVERITIES,datasets:[{data:SEVERITIES.map(s=>state.ncs.filter(n=>n.severity===s).length),backgroundColor:['#EF4444','#F97316','#EAB308','#0EA5E9'],borderWidth:0,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right',labels:{font:{size:11,family:'Plus Jakarta Sans'},padding:12,usePointStyle:true,pointStyleWidth:8}}}}});
+  const deptLabels=DEPARTMENTS.filter(d=>state.ncs.some(n=>n.department===d));
+  chartInstances.dept = new Chart(document.getElementById('chart-dept'),{type:'bar',data:{labels:deptLabels,datasets:[{data:deptLabels.map(d=>state.ncs.filter(n=>n.department===d).length),backgroundColor:'#0D9488',borderRadius:4,barThickness:18}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{display:false},ticks:{font:{size:10,family:'Plus Jakarta Sans'}}}}}});
+  const allS=['Open','In Progress','Pending Verification','Closed','Overdue'];
+  chartInstances.status = new Chart(document.getElementById('chart-status'),{type:'doughnut',data:{labels:allS,datasets:[{data:allS.map(s=>s==='Overdue'?state.ncs.filter(n=>getNCSStatus(n)==='Overdue').length:state.ncs.filter(n=>n.status===s).length),backgroundColor:['#EF4444','#3B82F6','#EAB308','#10B981','#DC2626'],borderWidth:0,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'right',labels:{font:{size:11,family:'Plus Jakarta Sans'},padding:12,usePointStyle:true,pointStyleWidth:8}}}}});
+  const ca=state.audits.filter(a=>a.status==='Completed'&&a.score);
+  chartInstances.scores = new Chart(document.getElementById('chart-scores'),{type:'bar',data:{labels:ca.map(a=>getBuyerName(a.buyerId)),datasets:[{data:ca.map(a=>a.score),backgroundColor:ca.map(a=>a.score>=75?'#10B981':a.score>=60?'#F59E0B':'#EF4444'),borderRadius:4,barThickness:28}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100,grid:{color:'#F1F5F9'},ticks:{font:{size:10},callback:v=>v+'%'}},x:{grid:{display:false},ticks:{font:{size:10,family:'Plus Jakarta Sans'}}}}}});
+}
+
+// ============================================================
+// AUDIT SCHEDULE
+// ============================================================
+function renderSchedule() {
+  const audits=getFilteredAudits();
+  document.getElementById('schedule-view').innerHTML=`
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+      <div class="filter-bar">
+        <select class="filter-select" onchange="state.auditFilters.buyer=this.value;renderSchedule()"><option value="">All Buyers</option>${state.buyers.map(b=>`<option value="${b.id}" ${state.auditFilters.buyer===b.id?'selected':''}>${b.name}</option>`).join('')}</select>
+        <select class="filter-select" onchange="state.auditFilters.status=this.value;renderSchedule()"><option value="">All Status</option><option value="Scheduled" ${state.auditFilters.status==='Scheduled'?'selected':''}>Scheduled</option><option value="Completed" ${state.auditFilters.status==='Completed'?'selected':''}>Completed</option></select>
+      </div>
+      <button class="btn btn-primary" onclick="showAddAuditModal()"><i class="fa-solid fa-plus text-xs"></i> Add Audit</button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      ${audits.map((a,i)=>{const days=a.status==='Scheduled'?daysBetween(new Date().toISOString().slice(0,10),a.scheduledDate):null;const nc=state.ncs.filter(n=>n.auditId===a.id).length;const oc=state.ncs.filter(n=>n.auditId===a.id&&n.status!=='Closed').length;const colors=['#0D9488','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#F97316','#10B981','#6366F1'];const color=colors[state.buyers.findIndex(b=>b.id===a.buyerId)%colors.length];return`<div class="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-lg transition-all cursor-pointer animate-in" style="animation-delay:${i*0.04}s" onclick="showAuditDetail('${a.id}')"><div class="flex items-start justify-between mb-4"><div class="flex items-center gap-3"><div class="w-11 h-11 rounded-xl flex items-center justify-center text-white text-sm font-bold" style="background:${color}">${getBuyerName(a.buyerId).slice(0,2)}</div><div><div class="font-display font-bold text-sm">${getBuyerName(a.buyerId)}</div><div class="text-xs text-slate-500">${a.type}</div></div></div><span class="badge ${a.status==='Completed'?'badge-closed':'badge-in-progress'}">${a.status}</span></div><div class="grid grid-cols-2 gap-3 mb-4"><div class="bg-slate-50 rounded-lg p-2.5 text-center"><div class="text-[10px] text-slate-400 font-medium uppercase">Scheduled</div><div class="text-sm font-bold mt-0.5">${formatDate(a.scheduledDate)}</div></div><div class="bg-slate-50 rounded-lg p-2.5 text-center"><div class="text-[10px] text-slate-400 font-medium uppercase">${a.score!==null?'Score':'Auditor'}</div><div class="text-sm font-bold mt-0.5 ${a.score!==null?(a.score>=75?'text-green-600':a.score>=60?'text-amber-600':'text-red-600'):''}">${a.score!==null?a.score+'%':a.auditor}</div></div></div>${a.status==='Scheduled'?`<div class="text-xs font-medium ${days!==null&&days<=30?'text-orange-600':'text-slate-500'} mb-3"><i class="fa-solid fa-clock mr-1"></i> ${days!==null?(days>0?days+' days remaining':'Today'):'—'}</div>`:''}<div class="flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3"><span><i class="fa-solid fa-clipboard-list mr-1"></i> ${nc} NCS (${oc} open)</span><span class="text-teal-600 font-medium">Details <i class="fa-solid fa-chevron-right text-[9px]"></i></span></div></div>`;}).join('')}
+      ${audits.length===0?'<div class="col-span-full text-center py-16 text-slate-400"><i class="fa-solid fa-calendar-xmark text-3xl mb-3 block"></i>No audits found</div>':''}
+    </div>`;
+}
+
+function showAddAuditModal() {
+  showModal('Schedule New Audit',`<div class="grid grid-cols-2 gap-4"><div class="form-group col-span-2"><label class="form-label">Buyer</label><select class="form-select" id="f-audit-buyer">${state.buyers.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">Audit Type</label><select class="form-select" id="f-audit-type">${AUDIT_TYPES.map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">Scheduled Date</label><input type="date" class="form-input" id="f-audit-date"></div><div class="form-group col-span-2"><label class="form-label">Auditor / Firm</label><input type="text" class="form-input" id="f-audit-auditor" placeholder="e.g., SGS - Mr. Karim"></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addAudit()">Schedule Audit</button>`);
+}
+function addAudit() {
+  const buyerId=document.getElementById('f-audit-buyer').value,type=document.getElementById('f-audit-type').value,date=document.getElementById('f-audit-date').value,auditor=document.getElementById('f-audit-auditor').value;
+  if(!date){showToast('Please select a date','warning');return;}
+  state.audits.push({id:genId('A'),buyerId,type,scheduledDate:date,actualDate:'',status:'Scheduled',score:null,auditor:auditor||'TBD',findings:0});
+  saveState();closeModal();renderSchedule();showToast('Audit scheduled successfully');
+}
+function showAuditDetail(auditId) {
+  const a=state.audits.find(x=>x.id===auditId);if(!a)return;
+  const ncsList=state.ncs.filter(n=>n.auditId===a.id);
+  showModal('Audit Details',`<div class="space-y-4"><div class="flex items-center gap-3 mb-2"><span class="badge ${a.status==='Completed'?'badge-closed':'badge-in-progress'} text-sm">${a.status}</span><span class="text-sm text-slate-500">${a.type}</span></div><div class="grid grid-cols-2 gap-3"><div class="bg-slate-50 rounded-lg p-3"><div class="text-[10px] text-slate-400 font-medium uppercase">Buyer</div><div class="font-semibold text-sm mt-1">${getBuyerName(a.buyerId)}</div></div><div class="bg-slate-50 rounded-lg p-3"><div class="text-[10px] text-slate-400 font-medium uppercase">Auditor</div><div class="font-semibold text-sm mt-1">${a.auditor}</div></div><div class="bg-slate-50 rounded-lg p-3"><div class="text-[10px] text-slate-400 font-medium uppercase">Scheduled</div><div class="font-semibold text-sm mt-1">${formatDate(a.scheduledDate)}</div></div>${a.actualDate?`<div class="bg-slate-50 rounded-lg p-3"><div class="text-[10px] text-slate-400 font-medium uppercase">Actual Date</div><div class="font-semibold text-sm mt-1">${formatDate(a.actualDate)}</div></div>`:''}${a.score!==null?`<div class="bg-slate-50 rounded-lg p-3 col-span-2"><div class="text-[10px] text-slate-400 font-medium uppercase">Score</div><div class="font-display font-extrabold text-xl mt-1 ${a.score>=75?'text-green-600':a.score>=60?'text-amber-600':'text-red-600'}">${a.score}%</div></div>`:''}</div><div class="border-t border-slate-200 pt-4"><div class="flex items-center justify-between mb-3"><h4 class="font-display font-bold text-sm">NCS Items (${ncsList.length})</h4><button class="btn btn-sm btn-primary" onclick="closeModal();showAddNCSModal('${a.id}')"><i class="fa-solid fa-plus text-[10px]"></i> Add NCS</button></div>${ncsList.length===0?'<p class="text-sm text-slate-400 text-center py-4">No NCS recorded</p>':`<div class="space-y-2 max-h-48 overflow-y-auto">${ncsList.map(n=>`<div class="flex items-center gap-3 p-2.5 rounded-lg bg-slate-50 text-xs cursor-pointer hover:bg-slate-100 transition-colors" onclick="closeModal();showNCSDetail('${n.id}')"><span class="badge badge-${n.severity.toLowerCase()} flex-shrink-0">${n.severity}</span><span class="flex-1 truncate">${n.clause}: ${n.description.slice(0,60)}...</span><span class="badge ${statusBadgeClass(getNCSStatus(n))} flex-shrink-0">${getNCSStatus(n)}</span></div>`).join('')}</div>`}</div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Close</button>`);
+}
+
+// ============================================================
+// NCS REGISTER
+// ============================================================
+function renderNCS() {
+  const list=getFilteredNCS();
+  document.getElementById('ncs-view').innerHTML=`
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="Search NCS, clause, description..." value="${state.ncsFilters.search}" oninput="state.ncsFilters.search=this.value;renderNCS()">
+        <select class="filter-select" onchange="state.ncsFilters.buyer=this.value;renderNCS()"><option value="">All Buyers</option>${state.buyers.map(b=>`<option value="${b.id}" ${state.ncsFilters.buyer===b.id?'selected':''}>${b.name}</option>`).join('')}</select>
+        <select class="filter-select" onchange="state.ncsFilters.severity=this.value;renderNCS()"><option value="">All Severity</option>${SEVERITIES.map(s=>`<option value="${s}" ${state.ncsFilters.severity===s?'selected':''}>${s}</option>`).join('')}</select>
+        <select class="filter-select" onchange="state.ncsFilters.status=this.value;renderNCS()"><option value="">All Status</option><option value="Open">Open</option><option value="In Progress">In Progress</option><option value="Pending Verification">Pending Verification</option><option value="Overdue">Overdue</option><option value="Closed">Closed</option></select>
+        <select class="filter-select" onchange="state.ncsFilters.department=this.value;renderNCS()"><option value="">All Departments</option>${DEPARTMENTS.map(d=>`<option value="${d}" ${state.ncsFilters.department===d?'selected':''}>${d}</option>`).join('')}</select>
+      </div>
+      <div class="flex gap-2"><button class="btn btn-outline" onclick="exportNCS()"><i class="fa-solid fa-download text-xs"></i> Export CSV</button><button class="btn btn-primary" onclick="showAddNCSModal()"><i class="fa-solid fa-plus text-xs"></i> Add NCS</button></div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden"><div class="overflow-x-auto" style="max-height:calc(100vh - 260px)">
+      <table class="data-table"><thead><tr><th>NCS ID</th><th>Buyer</th><th>Clause</th><th>Description</th><th>Severity</th><th>Department</th><th>Status</th><th>Deadline</th><th>Assigned To</th><th>Actions</th></tr></thead><tbody>
+        ${list.map(n=>{const st=getNCSStatus(n),dr=daysRemaining(n.capDeadline);return`<tr class="${st==='Overdue'?'overdue-row':''}"><td class="font-semibold text-xs whitespace-nowrap">${n.id}</td><td class="text-xs whitespace-nowrap">${getBuyerName(n.buyerId)}</td><td class="text-xs whitespace-nowrap font-mono">${n.clause}</td><td class="text-xs max-w-[200px]"><div class="truncate" title="${n.description}">${n.description}</div></td><td><span class="badge badge-${n.severity.toLowerCase()}">${n.severity}</span></td><td class="text-xs whitespace-nowrap">${n.department}</td><td><span class="badge ${statusBadgeClass(st)}">${st}</span></td><td class="text-xs whitespace-nowrap ${st==='Overdue'?'text-red-600 font-semibold':''}">${formatDate(n.capDeadline)}${st!=='Closed'?`<div class="text-[10px] ${dr<0?'text-red-500':dr<=7?'text-orange-500':'text-slate-400'}">${dr<0?Math.abs(dr)+'d overdue':dr===0?'Due today':dr+'d left'}</div>`:''}</td><td class="text-xs whitespace-nowrap">${n.assignedTo||'—'}</td><td class="whitespace-nowrap"><button class="btn btn-sm btn-outline" onclick="showNCSDetail('${n.id}')" title="View"><i class="fa-solid fa-eye text-[10px]"></i></button> <button class="btn btn-sm btn-outline" onclick="showEditNCSModal('${n.id}')" title="Edit"><i class="fa-solid fa-pen text-[10px]"></i></button> <button class="btn btn-sm btn-danger" onclick="deleteNCS('${n.id}')" title="Delete"><i class="fa-solid fa-trash text-[10px]"></i></button></td></tr>`;}).join('')}
+      </tbody></table>
+      ${list.length===0?'<div class="text-center py-12 text-slate-400"><i class="fa-solid fa-filter-circle-xmark text-2xl mb-2 block"></i>No NCS items match your filters</div>':''}
+    </div></div>
+    <div class="mt-3 text-xs text-slate-400">Showing ${list.length} of ${state.ncs.length} NCS items</div>`;
+}
+
+let ncsSortField='',ncsSortDir=1;
+function sortNCS(field){if(ncsSortField===field)ncsSortDir*=-1;else{ncsSortField=field;ncsSortDir=1;}state.ncs.sort((a,b)=>{let va,vb;if(field==='severity'){const o={Critical:0,Major:1,Minor:2,Observation:3};va=o[a.severity];vb=o[b.severity];}else if(field==='status'){const o={Overdue:0,Open:1,'In Progress':2,'Pending Verification':3,Closed:4};va=o[getNCSStatus(a)];vb=o[getNCSStatus(b)];}else{va=a[field];vb=b[field];}if(va<vb)return-1*ncsSortDir;if(va>vb)return 1*ncsSortDir;return 0;});renderNCS();}
+
+function showAddNCSModal(auditId) {
+  showModal('Add New NCS',`<div class="grid grid-cols-2 gap-4"><div class="form-group ${auditId?'':'col-span-2'}"><label class="form-label">Audit</label><select class="form-select" id="f-ncs-audit" ${auditId?'disabled':''}>${state.audits.map(a=>`<option value="${a.id}" ${a.id===auditId?'selected':''}>${getBuyerName(a.buyerId)} — ${a.type} (${formatDate(a.scheduledDate)})</option>`).join('')}</select></div><div class="form-group"><label class="form-label">Clause / Standard Reference</label><input type="text" class="form-input" id="f-ncs-clause" placeholder="e.g., BSCI 4.2.1"></div><div class="form-group"><label class="form-label">Severity</label><select class="form-select" id="f-ncs-severity">${SEVERITIES.map(s=>`<option value="${s}">${s}</option>`).join('')}</select></div><div class="form-group col-span-2"><label class="form-label">Description</label><textarea class="form-textarea" id="f-ncs-desc" rows="3" placeholder="Describe the non-conformity..."></textarea></div><div class="form-group"><label class="form-label">Department</label><select class="form-select" id="f-ncs-dept">${DEPARTMENTS.map(d=>`<option value="${d}">${d}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">CAP Deadline</label><input type="date" class="form-input" id="f-ncs-deadline"></div><div class="form-group"><label class="form-label">Assigned To</label><input type="text" class="form-input" id="f-ncs-assigned" placeholder="e.g., Rahim - Maintenance"></div><div class="form-group"><label class="form-label">Initial Status</label><select class="form-select" id="f-ncs-status">${STATUSES.slice(0,3).map(s=>`<option value="${s}">${s}</option>`).join('')}</select></div><div class="form-group col-span-2"><label class="form-label">Root Cause</label><textarea class="form-textarea" id="f-ncs-root" rows="2"></textarea></div><div class="form-group col-span-2"><label class="form-label">Corrective Action</label><textarea class="form-textarea" id="f-ncs-action" rows="2"></textarea></div><div class="form-group col-span-2"><label class="form-label">Preventive Action</label><textarea class="form-textarea" id="f-ncs-prevent" rows="2"></textarea></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addNCS()">Add NCS</button>`);
+}
+function addNCS() {
+  const auditId=document.getElementById('f-ncs-audit').value,audit=state.audits.find(a=>a.id===auditId);
+  const ncs={id:'NCS-'+new Date().getFullYear()+'-'+String(state.ncs.length+1).padStart(3,'0'),auditId,buyerId:audit?audit.buyerId:'',clause:document.getElementById('f-ncs-clause').value,description:document.getElementById('f-ncs-desc').value,severity:document.getElementById('f-ncs-severity').value,department:document.getElementById('f-ncs-dept').value,status:document.getElementById('f-ncs-status').value,capDeadline:document.getElementById('f-ncs-deadline').value,assignedTo:document.getElementById('f-ncs-assigned').value,rootCause:document.getElementById('f-ncs-root').value,correctiveAction:document.getElementById('f-ncs-action').value,preventiveAction:document.getElementById('f-ncs-prevent').value,evidence:''};
+  if(!ncs.description){showToast('Please enter a description','warning');return;}
+  state.ncs.push(ncs);saveState();closeModal();renderNCS();showToast('NCS added successfully');
+}
+function showEditNCSModal(ncsId) {
+  const n=state.ncs.find(x=>x.id===ncsId);if(!n)return;
+  showModal('Edit NCS: '+ncsId,`<div class="grid grid-cols-2 gap-4"><div class="form-group"><label class="form-label">Clause</label><input type="text" class="form-input" id="e-ncs-clause" value="${n.clause}"></div><div class="form-group"><label class="form-label">Severity</label><select class="form-select" id="e-ncs-severity">${SEVERITIES.map(s=>`<option value="${s}" ${s===n.severity?'selected':''}>${s}</option>`).join('')}</select></div><div class="form-group col-span-2"><label class="form-label">Description</label><textarea class="form-textarea" id="e-ncs-desc" rows="3">${n.description}</textarea></div><div class="form-group"><label class="form-label">Department</label><select class="form-select" id="e-ncs-dept">${DEPARTMENTS.map(d=>`<option value="${d}" ${d===n.department?'selected':''}>${d}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">CAP Deadline</label><input type="date" class="form-input" id="e-ncs-deadline" value="${n.capDeadline}"></div><div class="form-group"><label class="form-label">Assigned To</label><input type="text" class="form-input" id="e-ncs-assigned" value="${n.assignedTo||''}"></div><div class="form-group"><label class="form-label">Status</label><select class="form-select" id="e-ncs-status">${STATUSES.map(s=>`<option value="${s}" ${s===n.status?'selected':''}>${s}</option>`).join('')}</select></div><div class="form-group col-span-2"><label class="form-label">Root Cause</label><textarea class="form-textarea" id="e-ncs-root" rows="2">${n.rootCause||''}</textarea></div><div class="form-group col-span-2"><label class="form-label">Corrective Action</label><textarea class="form-textarea" id="e-ncs-action" rows="2">${n.correctiveAction||''}</textarea></div><div class="form-group col-span-2"><label class="form-label">Preventive Action</label><textarea class="form-textarea" id="e-ncs-prevent" rows="2">${n.preventiveAction||''}</textarea></div><div class="form-group col-span-2"><label class="form-label">Evidence Reference</label><input type="text" class="form-input" id="e-ncs-evidence" value="${n.evidence||''}"></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="updateNCS('${ncsId}')">Save Changes</button>`);
+}
+function updateNCS(ncsId) {
+  const n=state.ncs.find(x=>x.id===ncsId);if(!n)return;
+  n.clause=document.getElementById('e-ncs-clause').value;n.severity=document.getElementById('e-ncs-severity').value;n.description=document.getElementById('e-ncs-desc').value;n.department=document.getElementById('e-ncs-dept').value;n.capDeadline=document.getElementById('e-ncs-deadline').value;n.assignedTo=document.getElementById('e-ncs-assigned').value;n.status=document.getElementById('e-ncs-status').value;n.rootCause=document.getElementById('e-ncs-root').value;n.correctiveAction=document.getElementById('e-ncs-action').value;n.preventiveAction=document.getElementById('e-ncs-prevent').value;n.evidence=document.getElementById('e-ncs-evidence').value;
+  saveState();closeModal();renderNCS();showToast('NCS updated successfully');
+}
+function deleteNCS(ncsId) {
+  showModal('Confirm Deletion',`<div class="text-center py-4"><i class="fa-solid fa-triangle-exclamation text-3xl text-red-500 mb-3"></i><p class="text-sm text-slate-600">Delete <strong>${ncsId}</strong>? This cannot be undone.</p></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="state.ncs=state.ncs.filter(n=>n.id!=='${ncsId}');state.capUpdates=state.capUpdates.filter(u=>u.ncsId!=='${ncsId}');saveState();closeModal();renderNCS();showToast('NCS deleted','info')">Delete</button>`);
+}
+
+function showNCSDetail(ncsId) {
+  const n=state.ncs.find(x=>x.id===ncsId);if(!n)return;
+  const st=getNCSStatus(n),dr=daysRemaining(n.capDeadline);
+  const updates=state.capUpdates.filter(u=>u.ncsId===ncsId).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  showModal('NCS Detail: '+n.id,`<div class="space-y-5"><div class="flex items-center gap-3 flex-wrap"><span class="font-display font-bold text-lg">${n.id}</span><span class="badge badge-${n.severity.toLowerCase()} text-xs">${n.severity}</span><span class="badge ${statusBadgeClass(st)} text-xs">${st}</span>${st!=='Closed'?`<span class="text-xs font-medium ${dr<0?'text-red-600':dr<=7?'text-orange-600':'text-slate-500'}"><i class="fa-solid fa-clock mr-1"></i>${dr<0?Math.abs(dr)+' days overdue':dr===0?'Due today':dr+' days remaining'}</span>`:''}</div><div class="bg-slate-50 rounded-lg p-4"><div class="grid grid-cols-2 gap-3 text-xs"><div><span class="text-slate-400 font-medium">Buyer:</span> <span class="font-semibold">${getBuyerName(n.buyerId)}</span></div><div><span class="text-slate-400 font-medium">Audit:</span> <span class="font-semibold">${getAuditRef(n.auditId)}</span></div><div><span class="text-slate-400 font-medium">Clause:</span> <span class="font-mono font-semibold">${n.clause}</span></div><div><span class="text-slate-400 font-medium">Department:</span> <span class="font-semibold">${n.department}</span></div><div class="col-span-2"><span class="text-slate-400 font-medium">Assigned To:</span> <span class="font-semibold">${n.assignedTo||'Unassigned'}</span></div></div></div><div><h4 class="font-display font-bold text-xs text-slate-500 uppercase tracking-wider mb-2">Non-Conformity Description</h4><p class="text-sm text-slate-700 leading-relaxed bg-red-50 border border-red-100 rounded-lg p-3">${n.description}</p></div><div class="grid grid-cols-1 gap-4"><div><h4 class="font-display font-bold text-xs text-slate-500 uppercase tracking-wider mb-2">Root Cause</h4><p class="text-sm text-slate-700 bg-amber-50 border border-amber-100 rounded-lg p-3">${n.rootCause||'Not documented'}</p></div><div><h4 class="font-display font-bold text-xs text-slate-500 uppercase tracking-wider mb-2">Corrective Action</h4><p class="text-sm text-slate-700 bg-blue-50 border border-blue-100 rounded-lg p-3">${n.correctiveAction||'Not documented'}</p></div><div><h4 class="font-display font-bold text-xs text-slate-500 uppercase tracking-wider mb-2">Preventive Action</h4><p class="text-sm text-slate-700 bg-green-50 border border-green-100 rounded-lg p-3">${n.preventiveAction||'Not documented'}</p></div>${n.evidence?`<div><h4 class="font-display font-bold text-xs text-slate-500 uppercase tracking-wider mb-2">Evidence</h4><p class="text-sm text-slate-700 bg-slate-50 rounded-lg p-3"><i class="fa-solid fa-paperclip mr-1 text-slate-400"></i>${n.evidence}</p></div>`:''}</div><div class="border-t border-slate-200 pt-4"><div class="flex items-center justify-between mb-4"><h4 class="font-display font-bold text-sm">CAP Update Timeline (${updates.length})</h4>${n.status!=='Closed'?`<button class="btn btn-sm btn-primary" onclick="closeModal();showAddUpdateModal('${n.id}')"><i class="fa-solid fa-plus text-[10px]"></i> Add Update</button>`:''}</div>${updates.length===0?'<p class="text-sm text-slate-400 text-center py-4">No updates yet</p>':`<div class="cap-timeline">${updates.map(u=>`<div class="timeline-item"><div class="text-[10px] text-slate-400 font-medium mb-1">${formatDate(u.date)}</div><p class="text-sm text-slate-700">${u.text}</p><div class="text-[10px] text-slate-400 mt-1">by ${u.by}</div></div>`).join('')}</div>`}</div></div>`,
+  `${n.status!=='Closed'?`<button class="btn btn-outline" onclick="closeModal();showEditNCSModal('${n.id}')"><i class="fa-solid fa-pen text-xs"></i> Edit</button><button class="btn btn-primary" onclick="closeNCS('${n.id}')"><i class="fa-solid fa-check text-xs"></i> Mark Closed</button>`:''}<button class="btn btn-outline" onclick="closeModal()">Close</button>`);
+}
+
+function showAddUpdateModal(ncsId) {
+  showModal('Add CAP Update',`<div class="space-y-4"><div class="form-group"><label class="form-label">Update Description</label><textarea class="form-textarea" id="f-update-text" rows="3" placeholder="Describe the progress..."></textarea></div><div class="grid grid-cols-2 gap-4"><div class="form-group"><label class="form-label">New Status</label><select class="form-select" id="f-update-status"><option value="Open">Open</option><option value="In Progress">In Progress</option><option value="Pending Verification">Pending Verification</option></select></div><div class="form-group"><label class="form-label">Updated By</label><input type="text" class="form-input" id="f-update-by" placeholder="Name - Dept"></div></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addUpdate('${ncsId}')">Add Update</button>`);
+}
+function addUpdate(ncsId) {
+  const text=document.getElementById('f-update-text').value,status=document.getElementById('f-update-status').value,by=document.getElementById('f-update-by').value;
+  if(!text){showToast('Please describe the update','warning');return;}
+  state.capUpdates.push({id:genId('U'),ncsId,date:new Date().toISOString().slice(0,10),text,by:by||'Unknown'});
+  const n=state.ncs.find(x=>x.id===ncsId);if(n)n.status=status;
+  saveState();closeModal();renderView(state.currentView);showToast('CAP update added');
+}
+function closeNCS(ncsId) {
+  const n=state.ncs.find(x=>x.id===ncsId);if(!n)return;
+  n.status='Closed';state.capUpdates.push({id:genId('U'),ncsId,date:new Date().toISOString().slice(0,10),text:'NCS verified and closed by compliance team.',by:'Compliance Lead'});
+  saveState();closeModal();renderView(state.currentView);showToast('NCS marked as closed');
+}
+
+function exportNCS() {
+  const list=getFilteredNCS();if(!list.length){showToast('No data to export','warning');return;}
+  const data=list.map(n=>({'NCS ID':n.id,'Buyer':getBuyerName(n.buyerId),'Audit':getAuditRef(n.auditId),'Clause':n.clause,'Description':n.description,'Severity':n.severity,'Department':n.department,'Status':getNCSStatus(n),'CAP Deadline':n.capDeadline,'Days Remaining':n.status!=='Closed'?daysRemaining(n.capDeadline):'N/A','Assigned To':n.assignedTo,'Root Cause':n.rootCause,'Corrective Action':n.correctiveAction,'Preventive Action':n.preventiveAction,'Evidence':n.evidence}));
+  const headers=Object.keys(data[0]);
+  const csv=[headers.join(','),...data.map(r=>headers.map(h=>'"'+(r[h]||'').replace(/"/g,'""')+'"').join(','))].join('\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='NCS_Register_'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(a.href);
+  showToast('CSV exported successfully','info');
+}
+
+// ============================================================
+// CAP TRACKER
+// ============================================================
+function renderCAP() {
+  const list=getFilteredCAP();
+  const groups={Overdue:[],Open:[],'In Progress':[],'Pending Verification':[]};
+  list.forEach(n=>{const st=getNCSStatus(n);if(groups[st])groups[st].push(n);else groups['Open'].push(n);});
+  const cfg={Overdue:{border:'border-red-300',bg:'bg-red-50/50',hdr:'text-red-700 bg-red-100',icon:'fa-circle-exclamation'},Open:{border:'border-orange-300',bg:'bg-orange-50/50',hdr:'text-orange-700 bg-orange-100',icon:'fa-circle-dot'},'In Progress':{border:'border-blue-300',bg:'bg-blue-50/50',hdr:'text-blue-700 bg-blue-100',icon:'fa-spinner'},'Pending Verification':{border:'border-yellow-300',bg:'bg-yellow-50/50',hdr:'text-yellow-700 bg-yellow-100',icon:'fa-clock'}};
+  document.getElementById('cap-view').innerHTML=`
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+      <div class="filter-bar"><select class="filter-select" onchange="state.capFilters.status=this.value;renderCAP()"><option value="">All Active CAPs</option><option value="Overdue">Overdue</option><option value="Open">Open</option><option value="In Progress">In Progress</option><option value="Pending Verification">Pending Verification</option></select></div>
+      <div class="text-sm text-slate-500">${list.length} active CAPs</div>
+    </div>
+    ${['Overdue','Open','In Progress','Pending Verification'].map(g=>{const items=groups[g];if(!items.length)return'';const c=cfg[g];return`<div class="mb-6 border ${c.border} ${c.bg} rounded-xl overflow-hidden"><div class="flex items-center gap-3 px-5 py-3 ${c.hdr}"><i class="fa-solid ${c.icon} text-sm"></i><span class="font-display font-bold text-sm">${g}</span><span class="text-xs opacity-75">(${items.length})</span></div><div class="p-4 space-y-3">${items.map(n=>{const dr=daysRemaining(n.capDeadline);const lastUpdate=state.capUpdates.filter(u=>u.ncsId===n.id).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];return`<div class="bg-white rounded-lg border border-slate-200 p-4 hover:shadow-md transition-shadow"><div class="flex items-start justify-between gap-4 mb-3"><div class="flex items-center gap-3 min-w-0"><span class="badge badge-${n.severity.toLowerCase()} flex-shrink-0">${n.severity}</span><div class="min-w-0"><div class="text-sm font-semibold truncate cursor-pointer hover:text-teal-600 transition-colors" onclick="showNCSDetail('${n.id}')">${n.id} — ${n.clause}</div><div class="text-xs text-slate-500 mt-0.5">${getBuyerName(n.buyerId)} &middot; ${n.department} &middot; ${n.assignedTo||'Unassigned'}</div></div></div><div class="text-right flex-shrink-0"><div class="text-xs font-semibold ${dr<0?'text-red-600':dr<=7?'text-orange-600':'text-slate-600'}">${formatDate(n.capDeadline)}</div><div class="text-[10px] ${dr<0?'text-red-500':dr<=7?'text-orange-500':'text-slate-400'}">${dr<0?Math.abs(dr)+'d overdue':dr===0?'Due today':dr+'d left'}</div></div></div><p class="text-xs text-slate-600 mb-3 line-clamp-2">${n.description}</p>${lastUpdate?`<div class="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 rounded-md px-3 py-2"><i class="fa-solid fa-message text-[10px] text-slate-400"></i><span class="truncate flex-1">${lastUpdate.text}</span><span class="text-slate-400 flex-shrink-0">${formatDate(lastUpdate.date)}</span></div>`:''}<div class="flex items-center gap-2 mt-3 pt-3 border-t border-slate-100"><button class="btn btn-sm btn-outline" onclick="showNCSDetail('${n.id}')"><i class="fa-solid fa-eye text-[10px]"></i> Details</button><button class="btn btn-sm btn-primary" onclick="showAddUpdateModal('${n.id}')"><i class="fa-solid fa-plus text-[10px]"></i> Update</button>${g!=='Open'?`<button class="btn btn-sm btn-outline" onclick="closeNCS('${n.id}')"><i class="fa-solid fa-check text-[10px]"></i> Close</button>`:''}</div></div>`;}).join('')}</div></div>`;}).join('')}
+    ${list.length===0?'<div class="text-center py-16 text-slate-400"><i class="fa-solid fa-check-double text-3xl mb-3 block"></i>No active CAPs found. All clear!</div>':''}`;
+}
+
+// ============================================================
+// BUYERS
+// ============================================================
+function renderBuyers() {
+  const colors=['#0D9488','#F59E0B','#8B5CF6','#EC4899','#06B6D4','#F97316','#10B981','#6366F1'];
+  document.getElementById('buyers-view').innerHTML=`
+    <div class="flex items-center justify-between mb-5"><div class="text-sm text-slate-500">${state.buyers.length} buyers registered</div><button class="btn btn-primary" onclick="showAddBuyerModal()"><i class="fa-solid fa-plus text-xs"></i> Add Buyer</button></div>
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      ${state.buyers.map((b,i)=>{const audits=state.audits.filter(a=>a.buyerId===b.id),ncs=state.ncs.filter(n=>n.buyerId===b.id),openNCS=ncs.filter(n=>n.status!=='Closed').length,ca=audits.filter(a=>a.status==='Completed'),avg=ca.length?Math.round(ca.reduce((s,a)=>s+(a.score||0),0)/ca.length):null;return`<div class="bg-white rounded-xl border border-slate-200 p-5 hover:shadow-lg transition-all animate-in" style="animation-delay:${i*0.04}s"><div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-sm" style="background:${colors[i%colors.length]}">${b.name.slice(0,2)}</div><div class="flex-1 min-w-0"><div class="font-display font-bold text-sm truncate">${b.name}</div><div class="text-xs text-slate-500">${b.country} &middot; ${b.auditType}</div></div><button class="btn btn-sm btn-outline btn-icon" onclick="showEditBuyerModal('${b.id}')"><i class="fa-solid fa-pen text-[10px]"></i></button></div><div class="grid grid-cols-3 gap-2 mb-4"><div class="text-center bg-slate-50 rounded-lg py-2"><div class="font-display font-bold text-lg">${audits.length}</div><div class="text-[10px] text-slate-400">Audits</div></div><div class="text-center bg-slate-50 rounded-lg py-2"><div class="font-display font-bold text-lg ${openNCS>0?'text-orange-600':''}">${openNCS}</div><div class="text-[10px] text-slate-400">Open NCS</div></div><div class="text-center bg-slate-50 rounded-lg py-2"><div class="font-display font-bold text-lg ${avg!==null?(avg>=75?'text-green-600':avg>=60?'text-amber-600':'text-red-600'):''}">${avg!==null?avg+'%':'—'}</div><div class="text-[10px] text-slate-400">Avg Score</div></div></div><div class="flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3"><span><i class="fa-solid fa-repeat mr-1"></i> ${b.frequency}</span><span class="truncate max-w-[160px]">${b.contact}</span></div></div>`;}).join('')}
+    </div>`;
+}
+function showAddBuyerModal() {
+  showModal('Add New Buyer',`<div class="grid grid-cols-2 gap-4"><div class="form-group col-span-2"><label class="form-label">Buyer Name</label><input type="text" class="form-input" id="f-buyer-name"></div><div class="form-group"><label class="form-label">Country</label><input type="text" class="form-input" id="f-buyer-country"></div><div class="form-group"><label class="form-label">Audit Type</label><select class="form-select" id="f-buyer-type">${AUDIT_TYPES.map(t=>`<option value="${t}">${t}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">Frequency</label><select class="form-select" id="f-buyer-freq"><option>Annual</option><option>Semi-Annual</option><option>Quarterly</option><option>On Demand</option></select></div><div class="form-group"><label class="form-label">Contact Email</label><input type="email" class="form-input" id="f-buyer-contact"></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="addBuyer()">Add Buyer</button>`);
+}
+function addBuyer() {
+  const name=document.getElementById('f-buyer-name').value;if(!name){showToast('Enter buyer name','warning');return;}
+  state.buyers.push({id:genId('B'),name,country:document.getElementById('f-buyer-country').value,auditType:document.getElementById('f-buyer-type').value,frequency:document.getElementById('f-buyer-freq').value,contact:document.getElementById('f-buyer-contact').value});
+  saveState();closeModal();renderBuyers();showToast('Buyer added');
+}
+function showEditBuyerModal(buyerId) {
+  const b=state.buyers.find(x=>x.id===buyerId);if(!b)return;
+  showModal('Edit Buyer: '+b.name,`<div class="grid grid-cols-2 gap-4"><div class="form-group col-span-2"><label class="form-label">Buyer Name</label><input type="text" class="form-input" id="e-buyer-name" value="${b.name}"></div><div class="form-group"><label class="form-label">Country</label><input type="text" class="form-input" id="e-buyer-country" value="${b.country}"></div><div class="form-group"><label class="form-label">Audit Type</label><select class="form-select" id="e-buyer-type">${AUDIT_TYPES.map(t=>`<option value="${t}" ${t===b.auditType?'selected':''}>${t}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">Frequency</label><select class="form-select" id="e-buyer-freq">${['Annual','Semi-Annual','Quarterly','On Demand'].map(f=>`<option ${f===b.frequency?'selected':''}>${f}</option>`).join('')}</select></div><div class="form-group"><label class="form-label">Contact</label><input type="email" class="form-input" id="e-buyer-contact" value="${b.contact}"></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="updateBuyer('${buyerId}')">Save</button>`);
+}
+function updateBuyer(buyerId) {
+  const b=state.buyers.find(x=>x.id===buyerId);if(!b)return;
+  b.name=document.getElementById('e-buyer-name').value;b.country=document.getElementById('e-buyer-country').value;b.auditType=document.getElementById('e-buyer-type').value;b.frequency=document.getElementById('e-buyer-freq').value;b.contact=document.getElementById('e-buyer-contact').value;
+  saveState();closeModal();renderBuyers();showToast('Buyer updated');
+}
+
+// ============================================================
+// SETTINGS PAGE
+// ============================================================
+function renderSettings() {
+  const dataSize = new Blob([JSON.stringify({buyers:state.buyers,audits:state.audits,ncs:state.ncs,capUpdates:state.capUpdates})]).size;
+  const sizeKB = (dataSize/1024).toFixed(1);
+  document.getElementById('settings-view').innerHTML=`
+    <div class="max-w-2xl">
+      <div class="bg-white rounded-xl border border-slate-200 p-6 mb-4 animate-in">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-lg bg-teal-50 flex items-center justify-center"><i class="fa-solid fa-shield-halved text-teal-600"></i></div>
+          <div><h3 class="font-display font-bold text-base">Admin Password</h3><p class="text-xs text-slate-500">Manage your login credentials</p></div>
+        </div>
+        <button class="btn btn-outline" onclick="showResetPassword()"><i class="fa-solid fa-key text-xs"></i> Change Password</button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-6 mb-4 animate-in delay-1">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-database text-blue-600"></i></div>
+          <div><h3 class="font-display font-bold text-base">Data Storage</h3><p class="text-xs text-slate-500">All data is stored locally in your browser</p></div>
+        </div>
+        <div class="grid grid-cols-3 gap-4 mb-5">
+          <div class="bg-slate-50 rounded-lg p-3 text-center"><div class="font-display font-bold text-lg">${state.ncs.length}</div><div class="text-[10px] text-slate-400">NCS Records</div></div>
+          <div class="bg-slate-50 rounded-lg p-3 text-center"><div class="font-display font-bold text-lg">${state.audits.length}</div><div class="text-[10px] text-slate-400">Audits</div></div>
+          <div class="bg-slate-50 rounded-lg p-3 text-center"><div class="font-display font-bold text-lg">${sizeKB} KB</div><div class="text-[10px] text-slate-400">Storage Used</div></div>
+        </div>
+        <div class="flex gap-3">
+          <button class="btn btn-outline" onclick="exportAllData()"><i class="fa-solid fa-download text-xs"></i> Export All Data (JSON)</button>
+          <label class="btn btn-outline" style="cursor:pointer"><i class="fa-solid fa-upload text-xs"></i> Import Data <input type="file" accept=".json" style="display:none" onchange="importAllData(this)"></label>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-red-200 p-6 animate-in delay-2">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center"><i class="fa-solid fa-triangle-exclamation text-red-500"></i></div>
+          <div><h3 class="font-display font-bold text-base text-red-700">Danger Zone</h3><p class="text-xs text-slate-500">Irreversible actions</p></div>
+        </div>
+        <button class="btn btn-danger" onclick="resetAllData()"><i class="fa-solid fa-trash text-xs"></i> Reset All Data to Default</button>
+      </div>
+    </div>`;
+}
+
+function exportAllData() {
+  const data=JSON.stringify({buyers:state.buyers,audits:state.audits,ncs:state.ncs,capUpdates:state.capUpdates},null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='AuditTracker_Backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+  showToast('Data exported as JSON','info');
+}
+
+function importAllData(input) {
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const d=JSON.parse(e.target.result);
+      if(d.buyers)state.buyers=d.buyers;
+      if(d.audits)state.audits=d.audits;
+      if(d.ncs)state.ncs=d.ncs;
+      if(d.capUpdates)state.capUpdates=d.capUpdates;
+      saveState();renderSettings();showToast('Data imported successfully');
+    }catch(err){showToast('Invalid JSON file','error');}
+  };
+  reader.readAsText(file);
+  input.value='';
+}
+
+function resetAllData() {
+  showModal('Reset All Data',`<div class="text-center py-4"><i class="fa-solid fa-triangle-exclamation text-3xl text-red-500 mb-3"></i><p class="text-sm text-slate-600">This will reset <strong>all NCS, audits, buyers, and CAP data</strong> back to sample defaults. This cannot be undone.</p></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="doResetData()">Reset Everything</button>`);
+}
+function doResetData() {
+  state.buyers=JSON.parse(JSON.stringify(defaultBuyers));
+  state.audits=JSON.parse(JSON.stringify(defaultAudits));
+  state.ncs=JSON.parse(JSON.stringify(defaultNCS));
+  state.capUpdates=JSON.parse(JSON.stringify(defaultCAPUpdates));
+  saveState();closeModal();renderSettings();showToast('All data reset to defaults','info');
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+function updateNotifBadge() {
+  const count=state.ncs.filter(n=>getNCSStatus(n)==='Overdue').length;
+  const badge=document.getElementById('notif-badge');
+  if(count>0){badge.textContent=count;badge.classList.remove('hidden');}else{badge.classList.add('hidden');}
+}
+function showNotifications() {
+  const overdue=state.ncs.filter(n=>getNCSStatus(n)==='Overdue');
+  const upcoming=state.audits.filter(a=>a.status==='Scheduled').sort((a,b)=>new Date(a.scheduledDate)-new Date(b.scheduledDate)).slice(0,3);
+  showModal('Notifications',`<div class="space-y-3">${overdue.length===0&&upcoming.length===0?'<p class="text-sm text-slate-400 text-center py-4">No notifications</p>':''}${overdue.map(n=>`<div class="flex items-start gap-3 p-3 rounded-lg bg-red-50 border border-red-100 cursor-pointer hover:bg-red-100 transition-colors" onclick="closeModal();showNCSDetail('${n.id}')"><i class="fa-solid fa-circle-exclamation text-red-500 mt-0.5"></i><div><div class="text-sm font-semibold text-red-800">${n.id} is overdue</div><div class="text-xs text-red-600">${getBuyerName(n.buyerId)} — ${n.department} — ${Math.abs(daysRemaining(n.capDeadline))} days overdue</div></div></div>`).join('')}${upcoming.map(a=>{const days=daysBetween(new Date().toISOString().slice(0,10),a.scheduledDate);return`<div class="flex items-start gap-3 p-3 rounded-lg bg-blue-50 border border-blue-100 cursor-pointer hover:bg-blue-100 transition-colors" onclick="closeModal();showAuditDetail('${a.id}')"><i class="fa-solid fa-calendar text-blue-500 mt-0.5"></i><div><div class="text-sm font-semibold text-blue-800">${getBuyerName(a.buyerId)} audit in ${days} days</div><div class="text-xs text-blue-600">${a.type} — ${formatDate(a.scheduledDate)}</div></div></div>`;}).join('')}</div>`,`<button class="btn btn-outline" onclick="closeModal()">Close</button>`);
+}
+
+// ============================================================
+// INITIALIZATION
+// ============================================================
+function init() {
+  initLoginScreen();
+  // If already logged in this session, skip login
+  if(isLoggedIn() && getStoredHash()) {
+    enterApp();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
